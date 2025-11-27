@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CryptoPanelPRO - Versão Holder</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] },
+                    colors: {
+                        dark: { 950: '#05070a', 900: '#0b0e14', 800: '#151a23', 700: '#232a3b', 600: '#374151' },
+                        brand: { 500: '#3b82f6', 600: '#2563eb' },
+                        score: { high: '#10b981', mid: '#f59e0b', low: '#ef4444' },
+                        orange: { 400: '#fb923c', 500: '#f97316', 600: '#ea580c', 700: '#c2410c' }
+                    },
+                    animation: { 'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite' }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { background-color: #05070a; color: #e5e7eb; overflow-x: hidden; padding-bottom: 400px; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0b0e14; }
+        ::-webkit-scrollbar-thumb { background: #232a3b; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3b82f6; }
+        
+        .glass { background: rgba(11, 14, 20, 0.95); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.08); }
+        .table-fixed-header thead { position: sticky; top: 0; z-index: 20; background-color: #0b0e14; }
+        .table-row-hover:hover td { background-color: rgba(59, 130, 246, 0.08); }
+        
+        #metric-tooltip-overlay { 
+            position: fixed; bottom: 0; left: 0; right: 0;
+            height: auto; max-height: 70vh;
+            background-color: #05070a;
+            border-top: 1px solid rgba(59, 130, 246, 0.4);
+            box-shadow: 0 -10px 60px rgba(0,0,0,0.95);
+            z-index: 9999;
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+            overflow-y: auto;
+            padding: 1.5rem;
+            display: flex; flex-direction: column; gap: 1rem;
+        }
+        @media(min-width: 1024px) { #metric-tooltip-overlay { flex-direction: row; max-height: 40vh; } }
+
+        .tooltip-hidden { transform: translateY(110%); opacity: 0; pointer-events: none; }
+        .tooltip-visible { transform: translateY(0); opacity: 1; pointer-events: auto; }
+
+        .tip-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: #60a5fa; font-weight: 800; margin-bottom: 6px; border-bottom: 1px solid rgba(96, 165, 250, 0.2); display: inline-block; }
+        .tip-val { font-size: 0.9rem; color: #d1d5db; line-height: 1.6; }
+        .tip-val b { color: #fff; font-weight: 700; }
+        
+        .card-enter { animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .pulse-green { animation: pulseG 0.8s; } .pulse-red { animation: pulseR 0.8s; }
+        @keyframes pulseG { 0% { color: #10b981; text-shadow: 0 0 10px rgba(16,185,129,0.5); } 100% { color: inherit; } }
+        @keyframes pulseR { 0% { color: #ef4444; text-shadow: 0 0 10px rgba(239,68,68,0.5); } 100% { color: inherit; } }
+        .sparkline-path { stroke-dasharray: 1000; stroke-dashoffset: 1000; animation: drawSpark 2s ease-out forwards; }
+        @keyframes drawSpark { to { stroke-dashoffset: 0; } }
+        .modal-overlay { background-color: rgba(0,0,0,0.85); backdrop-filter: blur(4px); }
+        
+        /* Mobile-first responsive utilities */
+        .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        .mobile-full { width: 100%; }
+        .mobile-text-sm { font-size: 0.875rem; }
+        .mobile-p-3 { padding: 0.75rem; }
+        
+        /* Mobile card optimizations */
+        @media (max-width: 640px) {
+            .card-grid { grid-template-columns: 1fr; gap: 1rem; }
+            .card-section { padding: 0.75rem; }
+            .card-section-grid { grid-template-columns: 1fr; gap: 0.5rem; }
+            .mobile-collapsible { max-height: 0; overflow: hidden; transition: max-height 0.3s ease; }
+            .mobile-collapsible.expanded { max-height: 1000px; }
+            .mobile-toggle { display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+        }
+
+        /* Tabelas mais compactas */
+        .compact-table th, .compact-table td { padding: 0.25rem 0.5rem !important; }
+        
+        /* Alertas laranja */
+        .alert-panel { border-color: rgba(251, 146, 60, 0.5) !important; }
+        .alert-header { background-color: rgba(251, 146, 60, 0.1) !important; border-color: rgba(251, 146, 60, 0.3) !important; }
+        .alert-button { background-color: #f97316 !important; }
+        .alert-button:hover { background-color: #ea580c !important; }
+        
+        /* Ranking colorido */
+        .ranking-row-high { background-color: rgba(16, 185, 129, 0.1) !important; }
+        .ranking-row-mid { background-color: rgba(59, 130, 246, 0.1) !important; }
+        .ranking-row-low { background-color: rgba(239, 68, 68, 0.1) !important; }
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white">
+
+    <header class="glass sticky top-0 z-50 border-b border-gray-800 shadow-lg">
+        <div class="max-w-[1800px] mx-auto px-2 sm:px-4 h-16 flex items-center justify-between flex-wrap sm:flex-nowrap gap-2 py-2 min-w-[320px]">
+            <div class="flex items-center gap-2 sm:gap-4 w-full sm:w-auto justify-between sm:justify-start">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 sm:w-10 sm:h-10 bg-gradient-to-br from-brand-600 to-indigo-800 rounded-lg flex items-center justify-center shadow-lg shadow-brand-glow cursor-help" data-tip="sys_logo">
+                        <i class="fa-solid fa-layer-group text-white text-sm sm:text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-base sm:text-xl text-white tracking-tight">CryptoPanel<span class="text-brand-500">HOLDER</span> <span class="text-[8px] sm:text-[10px] text-gray-500 border border-gray-700 rounded px-1 ml-1 align-top">v12.5 HOLDER</span></h1>
+                        <div class="flex items-center gap-1 sm:gap-2 text-[8px] sm:text-[10px] text-gray-400 font-mono mt-0 sm:mt-1">
+                            <span class="hidden sm:inline">LONG TERM • BUY LOW SELL HIGH</span>
+                            <span class="w-1 h-1 rounded-full bg-gray-600 hidden sm:inline"></span>
+                            <span id="last-update" data-tip="sys_update">Conectando...</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1 sm:hidden">
+                    <button id="mobile-menu-toggle" class="p-2 bg-dark-800 border border-gray-700 rounded-lg">
+                        <i class="fa-solid fa-bars text-white"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="header-controls" class="hidden sm:flex items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end mt-2 sm:mt-0">
+                <input id="searchToken" type="text" placeholder="Buscar token..." class="bg-dark-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:border-brand-500 outline-none w-full sm:w-40 mobile-full">
+                <div class="hidden sm:flex flex-col items-end mr-2 cursor-help" data-tip="sys_auto_refresh">
+                    <span class="text-[9px] text-gray-500 uppercase tracking-widest">Auto-Refresh</span>
+                    <span id="countdown" class="text-xs font-mono font-bold text-brand-500">60s</span>
+                </div>
+                <div class="flex gap-1 sm:gap-2">
+                    <button onclick="App.Export.openModal()" class="p-2 bg-dark-800 hover:text-green-400 border border-gray-700 rounded-lg transition-all min-h-[40px] min-w-[40px] flex items-center justify-center" data-tip="sys_export"><i class="fa-solid fa-file-excel"></i></button>
+                    <button id="refreshData" class="group p-2 bg-brand-600 hover:bg-brand-500 rounded-lg text-white shadow-lg min-h-[40px] min-w-[40px] flex items-center justify-center" data-tip="sys_manual_refresh"><i class="fa-solid fa-rotate group-hover:rotate-180 transition-transform duration-500"></i></button>
+                    <button id="openSettings" class="p-2 bg-dark-800 hover:text-yellow-400 border border-gray-700 rounded-lg transition-all min-h-[40px] min-w-[40px] flex items-center justify-center" data-tip="sys_settings"><i class="fa-solid fa-gear"></i></button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="bg-dark-900 border-b border-gray-800 py-2 shadow-inner">
+        <div class="max-w-[1800px] mx-auto px-2 sm:px-4 flex gap-2 sm:gap-4 overflow-x-auto no-scrollbar items-center">
+            <span class="font-bold text-gray-500 uppercase tracking-widest text-[9px] sm:text-[10px] shrink-0 flex items-center cursor-help" data-tip="holder_intro">Legenda Holder:</span>
+            <div class="flex gap-1 sm:gap-2 shrink-0 text-xs">
+                <span class="px-2 py-1 bg-dark-800 border border-gray-700 rounded cursor-help hover:bg-dark-700 transition-colors text-[10px] sm:text-xs" data-tip="holder_cheap"><span class="w-2 h-2 inline-block rounded-full bg-green-500 mr-1"></span>Barato</span>
+                <span class="px-2 py-1 bg-dark-800 border border-gray-700 rounded cursor-help hover:bg-dark-700 transition-colors text-[10px] sm:text-xs" data-tip="holder_expensive"><span class="w-2 h-2 inline-block rounded-full bg-red-500 mr-1"></span>Caro</span>
+                <span class="px-2 py-1 bg-dark-800 border border-gray-700 rounded cursor-help hover:bg-dark-700 transition-colors text-[10px] sm:text-xs" data-tip="holder_hold"><span class="w-2 h-2 inline-block rounded-full bg-blue-500 mr-1"></span>Manter</span>
+            </div>
+        </div>
+    </div>
+
+    <main class="flex-1 max-w-[1800px] mx-auto px-2 sm:px-4 py-4 sm:py-6 w-full gap-4 sm:gap-8 flex flex-col">
+        
+        <!-- Painel de Alertas (reposicionado) -->
+        <section id="alerts-panel" class="glass rounded-xl overflow-hidden border border-orange-500/50 flex flex-col shadow-lg alert-panel">
+            <div class="bg-orange-900/20 p-4 border-b border-orange-500/30 flex justify-between items-center alert-header">
+                <h3 class="text-orange-400 font-bold text-sm flex items-center gap-2" data-tip="sys_alert_panel"><i class="fa-solid fa-bell"></i> Alertas Ativos</h3>
+                <button onclick="App.Alerts.openModal()" class="px-3 py-1 bg-orange-600 hover:bg-orange-500 text-white rounded-lg text-xs alert-button">+ Novo</button>
+            </div>
+            <div class="p-4"><div id="alertsContent" class="space-y-2 max-h-60 overflow-y-auto"></div></div>
+        </section>
+
+        <section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6 h-auto sm:h-[320px]">
+            <div class="glass rounded-xl overflow-hidden border border-gray-800 flex flex-col border-t-4 border-t-green-500 shadow-lg">
+                <div class="bg-dark-800/90 p-3 border-b border-gray-700 flex justify-between items-center shrink-0">
+                    <h3 class="text-green-400 font-bold text-xs uppercase tracking-wide flex items-center gap-2" data-tip="hl_gain_title"><i class="fa-solid fa-arrow-trend-up"></i> Top Altas</h3>
+                    <div class="flex gap-1">
+                        <button class="period-btn text-[8px] px-1 py-0.5 bg-dark-700 rounded text-gray-400 hover:text-white" data-period="1h">1h</button>
+                        <button class="period-btn text-[8px] px-1 py-0.5 bg-dark-700 rounded text-gray-400 hover:text-white" data-period="24h">24h</button>
+                        <button class="period-btn text-[8px] px-1 py-0.5 bg-dark-700 rounded text-gray-400 hover:text-white" data-period="7d">7d</button>
+                        <button class="period-btn text-[8px] px-1 py-0.5 bg-dark-700 rounded text-gray-400 hover:text-white" data-period="30d">30d</button>
+                    </div>
+                </div>
+                <div class="overflow-y-auto flex-1 scrollbar-thin max-h-[40vh] sm:max-h-none">
+                    <table class="w-full text-left text-[10px] compact-table">
+                        <thead class="bg-dark-950 text-gray-500 sticky top-0">
+                            <tr>
+                                <th class="p-2 font-bold" data-tip="col_ticker">Token</th>
+                                <th class="p-2 text-right font-bold" data-tip="col_price">Preço</th>
+                                <th class="p-2 text-right font-bold" data-tip="col_chg">%</th>
+                            </tr>
+                        </thead>
+                        <tbody id="list-gainers" class="text-gray-300 divide-y divide-gray-800"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="glass rounded-xl overflow-hidden border border-gray-800 flex flex-col border-t-4 border-t-red-500 shadow-lg">
+                <div class="bg-dark-800/90 p-3 border-b border-gray-700 flex justify-between items-center shrink-0">
+                    <h3 class="text-red-400 font-bold text-xs uppercase tracking-wide flex items-center gap-2" data-tip="hl_loss_title"><i class="fa-solid fa-arrow-trend-down"></i> Top Baixas</h3>
+                    <div class="flex gap-1">
+                        <button class="period-btn text-[8px] px-1 py-0.5 bg-dark-700 rounded text-gray-400 hover:text-white" data-period="1h">1h</button>
+                        <button class="period-btn text-[8px] px-1 py-0.5 bg-dark-700 rounded text-gray-400 hover:text-white" data-period="24h">24h</button>
+                        <button class="period-btn text-[8px] px-1 py-0.5 bg-dark-700 rounded text-gray-400 hover:text-white" data-period="7d">7d</button>
+                        <button class="period-btn text-[8px] px-1 py-0.5 bg-dark-700 rounded text-gray-400 hover:text-white" data-period="30d">30d</button>
+                    </div>
+                </div>
+                <div class="overflow-y-auto flex-1 scrollbar-thin max-h-[40vh] sm:max-h-none">
+                    <table class="w-full text-left text-[10px] compact-table">
+                        <thead class="bg-dark-950 text-gray-500 sticky top-0">
+                            <tr>
+                                <th class="p-2 font-bold" data-tip="col_ticker">Token</th>
+                                <th class="p-2 text-right font-bold" data-tip="col_price">Preço</th>
+                                <th class="p-2 text-right font-bold" data-tip="col_chg">%</th>
+                            </tr>
+                        </thead>
+                        <tbody id="list-losers" class="text-gray-300 divide-y divide-gray-800"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="glass rounded-xl overflow-hidden border border-gray-800 flex flex-col border-t-4 border-t-blue-500 shadow-lg">
+                <div class="bg-dark-800/90 p-3 border-b border-gray-700 flex justify-between items-center shrink-0">
+                    <h3 class="text-blue-400 font-bold text-xs uppercase tracking-wide flex items-center gap-2" data-tip="hl_cheap_title"><i class="fa-solid fa-coins"></i> Top Baratos (RSI)</h3>
+                </div>
+                <div class="overflow-y-auto flex-1 scrollbar-thin max-h-[40vh] sm:max-h-none">
+                    <table class="w-full text-left text-[10px] compact-table">
+                        <thead class="bg-dark-950 text-gray-500 sticky top-0">
+                            <tr>
+                                <th class="p-2 font-bold" data-tip="col_ticker">Token</th>
+                                <th class="p-2 text-center font-bold" data-tip="col_rsi">RSI</th>
+                                <th class="p-2 text-right font-bold" data-tip="col_sr">Suporte</th>
+                            </tr>
+                        </thead>
+                        <tbody id="list-oversold" class="text-gray-300 divide-y divide-gray-800"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section class="glass rounded-xl overflow-hidden border border-gray-800 flex flex-col h-[400px] shadow-xl">
+            <div class="bg-dark-800/80 p-4 border-b border-gray-700 flex justify-between items-center shrink-0">
+                <h3 class="text-white font-bold text-sm flex items-center gap-2" data-tip="rank_title_main"><i class="fa-solid fa-list text-yellow-500"></i> Ranking de Oportunidades Holder</h3>
+            </div>
+            <div class="overflow-y-auto flex-1 scrollbar-thin table-fixed-header table-responsive">
+                <table class="w-full text-left text-xs min-w-[700px]">
+                    <thead class="text-gray-400 uppercase font-bold tracking-wider text-[10px]">
+                        <tr>
+                            <th class="p-3 text-center w-12 bg-dark-900" data-tip="rank_pos">#</th>
+                            <th class="p-3 bg-dark-900" data-tip="rank_ticker">Token</th>
+                            <th class="p-3 text-center bg-dark-900" data-tip="rank_rsi">RSI</th>
+                            <th class="p-3 text-center bg-dark-900" data-tip="rank_sr">Sup %</th>
+                            <th class="p-3 text-center bg-dark-900 hidden md:table-cell" data-tip="rank_fib">Fib 0.618</th>
+                            <th class="p-3 text-center bg-dark-900 hidden lg:table-cell" data-tip="rank_1h">1h</th>
+                            <th class="p-3 text-center bg-dark-900 hidden lg:table-cell" data-tip="rank_24h">24h</th>
+                            <th class="p-3 text-center bg-dark-900" data-tip="rank_score">Score</th>
+                            <th class="p-3 text-right bg-dark-900" data-tip="rank_action">Ver</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ranking-body" class="divide-y divide-gray-800 text-gray-300"><tr><td colspan="9" class="p-8 text-center text-gray-600 italic animate-pulse">Carregando...</td></tr></tbody>
+                </table>
+            </div>
+        </section>
+
+        <div class="flex flex-col sm:flex-row gap-4 items-center justify-between mt-4">
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+                <div class="relative group w-full sm:w-64">
+                    <input type="text" id="add-input" placeholder="Adicionar (ex: BTC)..." class="w-full bg-dark-900 border border-gray-700 rounded-lg px-4 py-2 text-sm focus:border-brand-500 outline-none uppercase shadow-inner transition-all" data-tip="input_add">
+                    <button onclick="App.Token.add()" class="absolute right-2 top-1/2 -translate-y-1/2 text-brand-500 hover:text-white p-1"><i class="fa-solid fa-plus"></i></button>
+                </div>
+            </div>
+            <div class="text-[10px] text-gray-500 uppercase font-bold tracking-wider hidden sm:block">Monitoramento Ativo</div>
+        </div>
+        <div id="cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 sm:gap-6 pb-10 card-grid"></div>
+    </main>
+
+    <div id="metric-tooltip-overlay" class="tooltip-hidden"></div>
+
+    <!-- Modal de Alertas -->
+    <div id="alertsModal" class="fixed inset-0 z-[120] hidden modal-overlay flex items-center justify-center p-4">
+        <div class="bg-dark-900 border border-gray-700 rounded-xl shadow-2xl w-full max-w-md sm:max-w-2xl overflow-hidden mx-2">
+            <div class="bg-dark-800 p-4 border-b border-gray-700 flex justify-between items-center">
+                <h3 class="text-white font-bold">Criar Alerta</h3>
+                <button onclick="App.Alerts.closeModal()" class="text-gray-500 hover:text-white p-2"><i class="fa-solid fa-times"></i></button>
+            </div>
+            <div class="p-4 sm:p-6 space-y-4 max-h-96 overflow-y-auto">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-2">Token</label>
+                        <select id="alert-symbol" class="w-full bg-dark-800 border border-gray-700 rounded-lg px-3 py-2 text-white focus:border-brand-500 outline-none">
+                            <option value="">Selecione um token</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-2">Tipo de Alerta</label>
+                        <select id="alert-type" class="w-full bg-dark-800 border border-gray-700 rounded-lg px-3 py-2 text-white focus:border-brand-500 outline-none">
+                            <option value="buy">Alerta de Compra (preço cai para)</option>
+                            <option value="sell">Alerta de Venda (preço sobe para)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-2">Preço Alvo (USDT)</label>
+                        <input type="number" id="alert-price" step="0.0001" class="w-full bg-dark-800 border border-gray-700 rounded-lg px-3 py-2 text-white focus:border-brand-500 outline-none" placeholder="0.00">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-2">Observações (opcional)</label>
+                        <textarea id="alert-notes" class="w-full bg-dark-800 border border-gray-700 rounded-lg px-3 py-2 text-white focus:border-brand-500 outline-none" rows="2" placeholder="Ex: Comprar quando atingir este preço..."></textarea>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-4">
+                    <button onclick="App.Alerts.closeModal()" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg">Cancelar</button>
+                    <button onclick="App.Alerts.save()" class="px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white rounded-lg">Salvar Alerta</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="settingsModal" class="fixed inset-0 z-[120] hidden modal-overlay flex items-center justify-center p-4">
+        <div class="bg-dark-900 border border-gray-700 rounded-xl shadow-2xl w-full max-w-md sm:max-w-2xl overflow-hidden mx-2">
+            <div class="bg-dark-800 p-4 border-b border-gray-700 flex justify-between items-center"><h3 class="text-white font-bold">Configurações</h3><button onclick="App.Settings.closeModal()" class="text-gray-500 hover:text-white p-2"><i class="fa-solid fa-times"></i></button></div>
+            <div class="p-4 sm:p-6 space-y-4 max-h-96 overflow-y-auto">
+                <div class="text-white">Gerenciar Tokens:</div>
+                <div class="flex flex-wrap gap-2 mt-2 mb-4">
+                    ${App.State.tokens.map(t=>`
+                        <span class="bg-dark-800 px-2 rounded border border-gray-600 text-xs flex gap-2 items-center">
+                            ${t} 
+                            <button onclick="App.Token.rem('${t}')" class="text-red-500">x</button>
+                        </span>
+                    `).join('')}
+                </div>
+                
+                <div class="text-white mb-2">Adicionar Tokens em Lote:</div>
+                <textarea id="batch-tokens" class="w-full bg-dark-800 border border-gray-700 rounded-lg px-3 py-2 text-white focus:border-brand-500 outline-none" rows="4" placeholder="Digite um token por linha&#10;Exemplo:&#10;BTC&#10;ETH&#10;SOL"></textarea>
+                <div class="flex gap-2">
+                    <button onclick="App.Token.addBatch()" class="px-4 py-2 bg-green-600 hover:bg-green-500 text-white rounded-lg">Adicionar Tokens</button>
+                    <button onclick="App.Token.removeSelected()" class="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg">Excluir Selecionados</button>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-4 p-4"><button onclick="App.Settings.save()" class="px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white rounded-lg">Salvar</button></div>
+        </div>
+    </div>
+    
+    <div id="export-modal" class="fixed inset-0 z-[120] hidden modal-overlay flex items-center justify-center p-4">
+        <div class="bg-dark-900 border border-gray-700 rounded-xl shadow-2xl w-full max-w-md overflow-hidden mx-2">
+            <div class="bg-dark-800 p-4 border-b border-gray-700 flex justify-between items-center"><h3 class="text-white font-bold">Exportar</h3><button onclick="App.Export.closeModal()" class="text-gray-500 hover:text-white p-2"><i class="fa-solid fa-times"></i></button></div>
+            <div class="p-6 space-y-4"><button onclick="App.Export.gen()" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-3 rounded-lg shadow-lg">Baixar Relatório .XLSX</button></div>
+        </div>
+    </div>
+
+    <template id="card-template">
+        <div class="card glass rounded-xl overflow-hidden hover:border-gray-500 transition-all duration-300 card-enter flex flex-col group border-t-2 border-t-transparent shadow-lg" data-symbol="">
+            <button class="btn-remove absolute top-2 right-2 text-gray-600 hover:text-red-500 z-20 opacity-0 group-hover:opacity-100 p-2 transition-opacity bg-dark-900/80 rounded-full backdrop-blur-sm" title="Remover"><i class="fa-solid fa-times"></i></button>
+            
+            <div class="p-4 cursor-pointer card-header relative z-10 bg-gradient-to-b from-dark-800/40 to-transparent" onclick="App.UI.toggleCard(this)">
+                <div class="flex justify-between items-start mb-2">
+                    <div class="flex items-center gap-3">
+                        <div class="relative w-10 h-10">
+                            <!-- Score Holder substitui a logo -->
+                            <div class="score-badge w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold text-black border border-white shadow-sm cursor-help bg-gradient-to-br from-dark-700 to-dark-800" data-tip="m_score">--</div>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-white text-lg symbol-ticker leading-none" data-tip="col_ticker">BTC</h3>
+                            <span class="rsi-badge text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-gray-800 text-gray-500 mt-1 inline-block cursor-help" data-tip="m_rsi">RSI: --</span>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xl font-mono font-bold text-white price-display cursor-help" data-tip="m_price">$0.00</div>
+                        <div class="text-xs font-bold percent-display text-gray-500 cursor-help" data-tip="m_change_24h">0.00%</div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-1 text-[9px] font-mono text-gray-400 pt-2 border-t border-gray-800/50">
+                    <div class="text-center cursor-help" data-tip="m_rsi">RSI: <span class="metric-rsi text-white">--</span></div>
+                    <div class="text-center cursor-help" data-tip="m_sr">Sup: <span class="metric-sr text-white">--</span></div>
+                </div>
+            </div>
+
+            <div class="card-body hidden border-t border-gray-800 bg-dark-900 relative z-20 p-4">
+                <div class="h-40 sm:h-48 w-full bg-black rounded border border-gray-800 chart-container mb-4 cursor-help" data-tip="m_chart"></div>
+                <div class="space-y-4">
+                    <div class="bg-dark-950 p-2 rounded border border-gray-800">
+                        <h5 class="text-[9px] text-gray-500 uppercase font-bold mb-1 border-b border-gray-800 pb-1">Performance</h5>
+                        <div class="grid grid-cols-4 gap-2 text-[10px] font-mono text-center">
+                            <div class="cursor-help" data-tip="lbl_perf_1h"><span class="text-gray-600 block">1h</span><span class="val-1h text-white" data-tip="val_perf_1h">--</span></div>
+                            <div class="cursor-help" data-tip="lbl_perf_24h"><span class="text-gray-600 block">24h</span><span class="val-24h text-white" data-tip="val_perf_24h">--</span></div>
+                            <div class="cursor-help" data-tip="lbl_perf_7d"><span class="text-gray-600 block">7d</span><span class="val-7d text-white" data-tip="val_perf_7d">--</span></div>
+                            <div class="cursor-help" data-tip="lbl_perf_30d"><span class="text-gray-600 block">30d</span><span class="val-30d text-white" data-tip="val_perf_30d">--</span></div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-dark-950 p-2 rounded border border-gray-800">
+                        <h5 class="text-[9px] text-gray-500 uppercase font-bold mb-1 border-b border-gray-800 pb-1 cursor-help" data-tip="fib_intro">Fibonacci</h5>
+                        <div class="space-y-1 text-[10px] font-mono">
+                            <div class="flex justify-between cursor-help" data-tip="fib_0382"><span class="text-gray-600">0.382</span><span class="val-f0382 text-blue-400">--</span></div>
+                            <div class="flex justify-between cursor-help" data-tip="fib_0500"><span class="text-gray-600">0.500</span><span class="val-f0500 text-blue-400">--</span></div>
+                            <div class="flex justify-between cursor-help" data-tip="fib_0618"><span class="text-gray-600">0.618 (Compra)</span><span class="val-f0618 text-green-400">--</span></div>
+                            <div class="flex justify-between cursor-help" data-tip="fib_0786"><span class="text-gray-600">0.786</span><span class="val-f0786 text-blue-400">--</span></div>
+                            <div class="flex justify-between cursor-help" data-tip="fib_1272"><span class="text-gray-600">1.272 (Venda)</span><span class="val-f1272 text-red-400">--</span></div>
+                            <div class="flex justify-between cursor-help" data-tip="fib_1618"><span class="text-gray-600">1.618 (Venda)</span><span class="val-f1618 text-red-400">--</span></div>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div class="bg-dark-950 p-2 rounded border border-gray-800 flex flex-col justify-between">
+                            <div>
+                                <h5 class="text-[9px] text-gray-500 uppercase font-bold mb-1 border-b border-gray-800 pb-1">Alertas</h5>
+                                <div class="alert-list text-[10px] text-gray-300 space-y-1 max-h-20 overflow-y-auto"></div>
+                            </div>
+                            <button class="w-full bg-brand-900/30 text-brand-500 text-[9px] border border-brand-900 rounded py-1 mt-1 hover:bg-brand-900/50 transition-colors" onclick="App.Alerts.openForCard(this)" data-tip="alert_auto">+ Alerta</button>
+                        </div>
+                        <div class="bg-dark-950 p-2 rounded border border-gray-800" data-tip="m_history">
+                            <h5 class="text-[9px] text-gray-500 uppercase font-bold mb-1 border-b border-gray-800 pb-1">Simulador</h5>
+                            <div class="grid grid-cols-2 gap-2 mb-2">
+                                <button class="bg-green-900/20 text-green-500 text-[10px] py-1 rounded border border-green-900/50 hover:bg-green-900/40 transition-colors" onclick="App.Trade.exec(this,'buy')" data-tip="sim_buy">COMPRAR</button>
+                                <button class="bg-red-900/20 text-red-500 text-[10px] py-1 rounded border border-red-900/50 hover:bg-red-900/40 transition-colors" onclick="App.Trade.exec(this,'sell')" data-tip="sim_sell">VENDER</button>
+                            </div>
+                            <div class="trade-list text-[9px] text-gray-600 text-center italic max-h-16 overflow-y-auto">Sem operações.</div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-dark-950 p-2 rounded border border-gray-800">
+                        <h5 class="text-[9px] text-gray-500 uppercase font-bold mb-1 border-b border-gray-800 pb-1 cursor-help" data-tip="analysis_auto">Análise Holder</h5>
+                        <div class="analysis-auto-content text-[10px] text-gray-300 space-y-2">
+                            <div class="flex justify-between">
+                                <span class="cursor-help" data-tip="analysis_rsi">RSI:</span>
+                                <span class="analysis-rsi">--</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="cursor-help" data-tip="analysis_support">Suporte:</span>
+                                <span class="analysis-support">--</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="cursor-help" data-tip="analysis_fib">Fibonacci:</span>
+                                <span class="analysis-fib">--</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="cursor-help" data-tip="analysis_score">Score:</span>
+                                <span class="analysis-score">--</span>
+                            </div>
+                            <div class="analysis-recommendation text-center mt-2 font-bold">--</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <script>
+        const BINANCE_REST = "https://api.binance.com/api/v3/klines";
+        const BINANCE_WS = "wss://stream.binance.com:9443/ws/!ticker@arr";
+
+        const App = {
+            State: {
+                tokens: JSON.parse(localStorage.getItem('holder_tokens')) || ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'ADAUSDT', 'XRPUSDT', 'DOTUSDT', 'LINKUSDT', 'LTCUSDT', 'BCHUSDT'],
+                alerts: JSON.parse(localStorage.getItem('holder_alerts')) || [],
+                trades: JSON.parse(localStorage.getItem('holder_trades')) || [],
+                ws: null, charts: {}, activeCard: null,
+                settings: JSON.parse(localStorage.getItem('holder_settings')) || { autoRefresh: true, refreshInterval: 60, alertSounds: true, defaultTimeframe: '1h' },
+                marketData: {}, ohlcData: {}, indicatorsData: {}, fiboData: {},
+                timeframes: ["1m","3m","5m","15m","1h","4h","1d","1w"],
+                currentPeriod: "24h" // Período padrão para rankings
+            },
+
+            // 1. LIBRARY: Conteúdo educacional para Holder (expandida)
+            Library: {
+                'm_rsi': { title: "RSI — Índice de Força Relativa", what: "Mede se o preço está barato ou caro. Varia de 0 a 100.", interp: "<b>Barato:</b> RSI abaixo de 30 - oportunidade de compra.<br><b>Caro:</b> RSI acima de 70 - considere vender.<br><b>Neutro:</b> RSI entre 30 e 70 - mantenha.", tip: "Para holders, RSI abaixo de 30 é o melhor momento para acumular." },
+                'col_ticker': { title: "Ativo / Token", what: "Símbolo identificador da criptomoeda (ex: BTC para Bitcoin).", interp: "Clique no nome para abrir o gráfico detalhado.", tip: "Foque em ativos com fundamentos sólidos para holding de longo prazo." },
+                'col_price': { title: "Preço Atual", what: "Última cotação de negociação recebida da Binance.", interp: "O valor que você pagaria agora por 1 unidade.", tip: "Atualizado em tempo real via WebSocket." },
+                'col_chg': { title: "Variação 24h", what: "Mudança percentual nas últimas 24 horas.", interp: "Verde: Valorização. Vermelho: Desvalorização.", tip: "Quedas fortes podem ser oportunidades de compra para holders." },
+                'col_rsi': { title: "RSI (14)", what: "Nível atual do Índice de Força Relativa.", interp: "<30: Oportunidade de compra (barato). >70: Risco de queda (caro).", tip: "Em tendências de alta, o RSI tende a não cair abaixo de 40." },
+                'col_sr': { title: "Distância Suporte", what: "Quão perto o preço está do suporte mais próximo (em %).", interp: "Quanto menor a %, menor o risco da entrada.", tip: "Compre quando este valor for menor que 1% ou 2%." },
+                'col_fib': { title: "Fibonacci 0.618", what: "Nível de retração de ouro para compra.", interp: "Se o preço segurar aqui, a tendência é muito saudável.", tip: "O melhor risco/retorno para entradas a favor da tendência." },
+                'rank_pos': { title: "Posição no Ranking", what: "Classificação baseada no Score para Holder.", interp: "#1 é o ativo mais barato e com melhor setup para compra.", tip: "Foque nos Top 3 para suas operações de acumulação." },
+                'rank_action': { title: "Ação", what: "Botão para expandir detalhes.", interp: "Clique para ver gráficos e análise completa.", tip: "Analise o contexto antes de operar." },
+                'hl_gain_title': { title: "Maiores Altas", what: "Os ativos que mais subiram nas últimas 24h.", interp: "Mostra onde está o fluxo de dinheiro.", tip: "Não compre o topo! Espere por correções." },
+                'hl_loss_title': { title: "Maiores Baixas", what: "Os ativos que mais caíram nas últimas 24h.", interp: "Mostra onde está a pressão vendedora.", tip: "Procure por RSI baixo para comprar na baixa." },
+                'hl_cheap_title': { title: "Top Baratos (RSI)", what: "Ativos com o menor RSI (mais descontados).", interp: "Candidatos a reversão à média.", tip: "Só compre se houver um suporte próximo junto." },
+                'rank_title_main': { title: "Ranking de Oportunidades Holder", what: "Tabela completa de todos os ativos ordenados por qualidade para holder.", interp: "Visão de raio-X do mercado para compras de longo prazo.", tip: "Use para encontrar joias em desconto." },
+                'analysis_auto': { title: "Análise Holder", what: "Interpretação textual gerada por algoritmo baseada nos dados.", interp: "Lê os indicadores e resume a situação em português claro.", tip: "Ótimo para confirmar sua própria análise." },
+                'sys_alert_panel': { title: "Painel de Alertas", what: "Alertas de preço configurados pelo usuário.", interp: "Mostra quando comprar ou vender conforme seus critérios.", tip: "Configure alertas para não ficar monitorando o tempo todo." },
+                'fib_0382': { title: "Fibonacci 0.382", what: "Primeiro nível de retração.", interp: "Zona de compra fraca, geralmente usada como confirmação.", tip: "Apenas considere compras se outros indicadores confirmarem." },
+                'fib_0500': { title: "Fibonacci 0.500", what: "Retração média.", interp: "Zona de compra moderada.", tip: "Boa área para adicionar a posições existentes." },
+                'fib_0618': { title: "Fibonacci 0.618", what: "Retração de Ouro. O suporte mais forte de uma correção.", interp: "Se o preço segurar aqui, a tendência é muito saudável.", tip: "O melhor risco/retorno para entradas a favor da tendência." },
+                'fib_0786': { title: "Fibonacci 0.786", what: "Retração profunda.", interp: "Zona de compra agressiva.", tip: "Só compre aqui se tiver alta convicção no ativo." },
+                'fib_1272': { title: "Fibonacci 1.272", what: "Primeira extensão.", interp: "Zona de realização de lucros.", tip: "Considere vender parcialmente aqui." },
+                'fib_1618': { title: "Fibonacci 1.618", what: "Extensão de Ouro. Alvo projetado do movimento.", interp: "Muitos traders realizam lucro total aqui.", tip: "O preço costuma sentir resistência forte neste nível." },
+                'sim_buy': { title: "Simular Compra", what: "Registra uma entrada fictícia de compra (Long) ao preço atual.", interp: "Teste sua estratégia sem arriscar dinheiro real.", tip: "Seu resultado aparecerá no histórico abaixo." },
+                'sim_sell': { title: "Simular Venda", what: "Registra uma entrada fictícia de venda ao preço atual.", interp: "Use para treinar operações de realização de lucro.", tip: "Registre para acompanhar seu desempenho." },
+                'sys_logo': { title: "Sobre o Sistema", what: "CryptoPanelPRO Holder Edition.", interp: "Ferramenta educacional e analítica para holders.", tip: "Desenvolvido para investidores de longo prazo." },
+                'sys_update': { title: "Status da Conexão", what: "Hora da última atualização de dados recebida.", interp: "Deve atualizar a cada poucos segundos.", tip: "Se parar, verifique sua internet." },
+                'sys_auto_refresh': { title: "Auto-Refresh", what: "Contador regressivo para recarregar análises.", interp: "Garante que os dados estejam sempre frescos.", tip: "Você pode pausar isso nas configurações." },
+                'sys_export': { title: "Exportar Excel", what: "Baixa todos os dados atuais para uma planilha .xlsx.", interp: "Para quem gosta de analisar dados offline.", tip: "A planilha inclui todos os indicadores." },
+                'sys_manual_refresh': { title: "Atualizar Agora", what: "Força o recálculo imediato de todos os indicadores.", interp: "Use se achar que os dados estão defasados.", tip: "Útil em momentos de alta volatilidade." },
+                'sys_settings': { title: "Configurações", what: "Ajuste os tokens monitorados e preferências.", interp: "Personalize sua experiência.", tip: "Adicione seus tokens favoritos aqui." },
+                'input_add': { title: "Adicionar Token", what: "Campo para incluir novos ativos no monitoramento.", interp: "Digite o símbolo (ex: ETH, SOL) e clique em +.", tip: "O sistema buscará os dados na Binance automaticamente." },
+                'alert_auto': { title: "Criar Alerta", what: "Abre modal para configurar alerta de preço.", interp: "Defina preços para comprar ou vender.", tip: "Ideal para não perder oportunidades." },
+                'holder_intro': { title: "Legenda Holder", what: "Cores indicam situação do ativo para holders.", interp: "Verde: Barato (comprar). Vermelho: Caro (vender). Azul: Manter.", tip: "Foque nos verdes para acumulação." },
+                'holder_cheap': { title: "Barato", what: "Ativo com preço atrativo para compra.", interp: "RSI baixo, próximo a suportes ou Fibonacci 0.618.", tip: "Momento de acumular para longo prazo." },
+                'holder_expensive': { title: "Caro", what: "Ativo com preço elevado.", interp: "RSI alto, próximo a resistências ou Fibonacci 1.618.", tip: "Considere realizar lucros parciais." },
+                'holder_hold': { title: "Manter", what: "Ativo em situação neutra.", interp: "Não está barato nem caro.", tip: "Mantenha posição se já tiver comprado." },
+                'lbl_perf_1h': { title: "Performance 1 Hora", what: "Variação percentual do preço nos últimos 60 minutos.", interp: "Mostra o momentum imediato.", tip: "Útil para timing de entrada." },
+                'val_perf_1h': { title: "Dado: Var. 1h", what: "Valor exato da variação na última hora.", interp: "Positivo = Alta. Negativo = Baixa.", tip: "Compare com a variação de 24h." },
+                'lbl_perf_24h': { title: "Performance 24 Horas", what: "Variação do preço em relação ao mesmo horário de ontem.", interp: "A métrica mais usada para definir o 'humor' do dia.", tip: "Quedas fortes podem ser oportunidades." },
+                'val_perf_24h': { title: "Dado: Var. 24h", what: "Valor percentual de mudança diária.", interp: "Base para os rankings de Top Gainers/Losers.", tip: "Evite comprar ativos que já subiram muito no dia." },
+                'lbl_perf_7d': { title: "Performance 7 Dias", what: "Variação semanal.", interp: "Mostra a tendência de curto-médio prazo.", tip: "Se 24h é negativo mas 7d é muito positivo, pode ser apenas uma correção saudável." },
+                'val_perf_7d': { title: "Dado: Var. 7d", what: "Resultado acumulado da semana.", interp: "Ajuda a filtrar ruído diário.", tip: "Tendências semanais são mais confiáveis que diárias." },
+                'lbl_perf_30d': { title: "Performance 30 Dias", what: "Variação mensal.", interp: "Define a tendência macro do mês.", tip: "Ativos positivos no mês em mercado de baixa mostram força relativa." },
+                'val_perf_30d': { title: "Dado: Var. 30d", what: "Resultado acumulado do mês.", interp: "Visão de médio prazo.", tip: "Investidores de posição olham para este dado." },
+                'm_score': { title: "Score Holder", what: "Nota de 0 a 100 para oportunidades de compra.", interp: "Combina RSI, distância a suporte e Fibonacci.", tip: "Foque em ativos com Score > 70 para compra." },
+                'm_chart': { title: "Gráfico de Preço", what: "Visualização do histórico de preços.", interp: "Mostra tendências e níveis importantes.", tip: "Use para identificar suportes e resistências." },
+                'm_price': { title: "Preço Atual", what: "Cotação atual do ativo.", interp: "Preço de referência para decisões.", tip: "Compare com seus alertas configurados." },
+                'm_change_24h': { title: "Variação 24h", what: "Mudança percentual nas últimas 24 horas.", interp: "Indica momentum recente.", tip: "Quedas fortes com volume podem ser oportunidades." },
+                'm_sr': { title: "Distância ao Suporte", what: "Quão perto o preço está do suporte mais próximo.", interp: "Quanto menor, menor o risco.", tip: "Compre quando estiver próximo do suporte." },
+                'analysis_rsi': { title: "Análise RSI", what: "Interpretação do Índice de Força Relativa.", interp: "Indica se o ativo está sobrecomprado ou sobrevendido.", tip: "RSI abaixo de 30 sugere oportunidade de compra." },
+                'analysis_support': { title: "Análise Suporte", what: "Interpretação da distância ao suporte.", interp: "Quanto mais próximo do suporte, menor o risco.", tip: "Compre próximo a suportes fortes." },
+                'analysis_fib': { title: "Análise Fibonacci", what: "Interpretação dos níveis de Fibonacci.", interp: "Identifica zonas de compra e venda ideais.", tip: "Fibonacci 0.618 é a zona de compra mais segura." },
+                'analysis_score': { title: "Análise Score", what: "Interpretação do Score Holder.", interp: "Resumo geral da qualidade do setup.", tip: "Score acima de 70 indica forte oportunidade de compra." }
+            },
+
+            // 2. CORE ENGINE (atualizado com cálculos de variação baseados em timestamp)
+            Core: {
+                init: async () => {
+                    App.UI.tooltips();
+                    await App.Core.startWebSocket();
+                    await App.Core.preloadAllOHLC();
+                    App.UI.grid(); App.UI.tables(); 
+                    
+                    // Adicionar event listeners para botões de período
+                    document.querySelectorAll('.period-btn').forEach(btn => {
+                        btn.addEventListener('click', function() {
+                            const period = this.getAttribute('data-period');
+                            App.State.currentPeriod = period;
+                            App.UI.tables(); // Recalcular tabelas com o novo período
+                            
+                            // Atualizar estado visual dos botões
+                            document.querySelectorAll('.period-btn').forEach(b => {
+                                b.classList.remove('bg-brand-500', 'text-white');
+                                b.classList.add('bg-dark-700', 'text-gray-400');
+                            });
+                            this.classList.remove('bg-dark-700', 'text-gray-400');
+                            this.classList.add('bg-brand-500', 'text-white');
+                        });
+                    });
+                    
+                    setInterval(() => { 
+                        let e = document.getElementById('countdown'), v = +e.innerText.replace('s',''); 
+                        e.innerText = (v <= 0 ? App.State.settings.refreshInterval : v - 1) + 's'; 
+                        if (v <= 0 && App.State.settings.autoRefresh) App.Core.refreshData(); 
+                    }, 1000);
+                    setInterval(() => {
+                        App.State.tokens.forEach(symbol => {
+                            App.State.timeframes.forEach(tf => { App.Core.incrementalUpdateOHLC(symbol, tf); });
+                        });
+                    }, 15000);
+                    
+                    // Mobile menu toggle
+                    document.getElementById('mobile-menu-toggle').addEventListener('click', function() {
+                        const controls = document.getElementById('header-controls');
+                        controls.classList.toggle('hidden');
+                        controls.classList.toggle('flex');
+                    });
+
+                    // Inicializar alertas
+                    App.Alerts.renderAlertsPanel();
+                },
+                refreshData: () => { App.Core.preloadAllOHLC(); document.getElementById('last-update').innerText = new Date().toLocaleTimeString(); },
+                startWebSocket: function() {
+                    const ws = new WebSocket(BINANCE_WS);
+                    ws.onopen = () => { console.log("🟢 WebSocket conectado."); };
+                    ws.onerror = () => { setTimeout(App.Core.startWebSocket, 2000); };
+                    ws.onclose = () => { setTimeout(App.Core.startWebSocket, 2000); };
+                    ws.onmessage = (event) => {
+                        const data = JSON.parse(event.data);
+                        data.forEach(t => {
+                            const symbol = t.s.toUpperCase();
+                            if (!App.State.tokens.includes(symbol)) return;
+                            App.State.marketData[symbol.toLowerCase()] = { symbol: symbol.toLowerCase(), lastPrice: parseFloat(t.c), priceChangePercent: parseFloat(t.P), highPrice: parseFloat(t.h), lowPrice: parseFloat(t.l), volume: parseFloat(t.v) };
+                            App.UI.updateTokenCard(symbol);
+                            App.Alerts.checkAlerts(symbol, parseFloat(t.c));
+                        });
+                    };
+                    App.State.ws = ws;
+                },
+                fetchOHLC: async function(symbol, interval = "1m", limit = 500) {
+                    try {
+                        const r = await fetch(`${BINANCE_REST}?symbol=${symbol.toUpperCase()}&interval=${interval}&limit=${limit}`);
+                        const j = await r.json();
+                        return j.map(k => ({ time: k[0], open: parseFloat(k[1]), high: parseFloat(k[2]), low: parseFloat(k[3]), close: parseFloat(k[4]), volume: parseFloat(k[5]) }));
+                    } catch (err) { return []; }
+                },
+                loadAllOHLC: async function(symbol) {
+                    if (!App.State.ohlcData[symbol]) App.State.ohlcData[symbol] = {};
+                    for (let tf of App.State.timeframes) { App.State.ohlcData[symbol][tf] = await App.Core.fetchOHLC(symbol, tf, 500); }
+                },
+                preloadAllOHLC: async function() {
+                    for (let token of App.State.tokens) await App.Core.loadAllOHLC(token.toUpperCase());
+                    App.State.tokens.forEach(symbol => { App.State.timeframes.forEach(tf => { App.Indicators.updateIndicators(symbol.toLowerCase(), tf); }); });
+                },
+                incrementalUpdateOHLC: async function(symbol, tf) {
+                    const url = `${BINANCE_REST}?symbol=${symbol.toUpperCase()}&interval=${tf}&limit=3`;
+                    try {
+                        const response = await fetch(url); const raw = await response.json();
+                        const newCandles = raw.map(k => ({ time: k[0], open: parseFloat(k[1]), high: parseFloat(k[2]), low: parseFloat(k[3]), close: parseFloat(k[4]), volume: parseFloat(k[5]) }));
+                        if (!App.State.ohlcData[symbol] || !App.State.ohlcData[symbol][tf]) { App.State.ohlcData[symbol] = App.State.ohlcData[symbol] || {}; App.State.ohlcData[symbol][tf] = newCandles; } 
+                        else { const existing = App.State.ohlcData[symbol][tf]; newCandles.forEach(c => { const idx = existing.findIndex(x => x.time === c.time); if (idx === -1) existing.push(c); else existing[idx] = c; }); existing.sort((a, b) => a.time - b.time); }
+                        App.Core.triggerOHLCUpdate(symbol.toLowerCase(), tf);
+                        App.Indicators.updateIndicators(symbol.toLowerCase(), tf);
+                    } catch (err) {}
+                },
+                getOHLC: (symbol, tf) => (App.State.ohlcData[symbol.toUpperCase()] || {})[tf] || [],
+                getCloseArray: (symbol, tf) => App.Core.getOHLC(symbol, tf).map(c => c.close),
+                ohlcCallbacks: [],
+                onOHLCUpdate: (cb) => App.Core.ohlcCallbacks.push(cb),
+                triggerOHLCUpdate: (symbol, tf) => App.Core.ohlcCallbacks.forEach(cb => cb(symbol, tf)),
+                
+                // Nova função para calcular variações baseadas em timestamp
+                calculatePriceChange: (symbol, period) => {
+                    const ohlc = App.Core.getOHLC(symbol, "1d");
+                    if (!ohlc || ohlc.length === 0) return 0;
+                    
+                    const currentPrice = ohlc[ohlc.length - 1].close;
+                    let targetTime;
+                    
+                    switch(period) {
+                        case "1h":
+                            targetTime = Date.now() - (60 * 60 * 1000);
+                            break;
+                        case "24h":
+                            targetTime = Date.now() - (24 * 60 * 60 * 1000);
+                            break;
+                        case "7d":
+                            targetTime = Date.now() - (7 * 24 * 60 * 60 * 1000);
+                            break;
+                        case "30d":
+                            targetTime = Date.now() - (30 * 24 * 60 * 60 * 1000);
+                            break;
+                        default:
+                            targetTime = Date.now() - (24 * 60 * 60 * 1000);
+                    }
+                    
+                    // Encontrar candle mais próximo do timestamp alvo
+                    let closestCandle = ohlc[0];
+                    for (let i = 1; i < ohlc.length; i++) {
+                        if (Math.abs(ohlc[i].time - targetTime) < Math.abs(closestCandle.time - targetTime)) {
+                            closestCandle = ohlc[i];
+                        }
+                    }
+                    
+                    const pastPrice = closestCandle.close;
+                    return ((currentPrice - pastPrice) / pastPrice) * 100;
+                }
+            },
+
+            // 3. MATH HELPER (simplificado)
+            MathHelper: {
+                EMA: (data, period) => {
+                    if (data.length < period) return null;
+                    const k = 2 / (period + 1);
+                    let ema = data.slice(0, period).reduce((a, b) => a + b, 0) / period;
+                    const result = [ema]; 
+                    for (let i = period; i < data.length; i++) {
+                        ema = (data[i] - ema) * k + ema;
+                        result.push(ema);
+                    }
+                    return { value: ema, series: result };
+                },
+                RMA: (data, period) => {
+                    if (data.length < period) return null;
+                    const alpha = 1 / period;
+                    let rma = data.slice(0, period).reduce((a, b) => a + b, 0) / period;
+                    for (let i = period; i < data.length; i++) {
+                        rma = alpha * data[i] + (1 - alpha) * rma;
+                    }
+                    return rma;
+                }
+            },
+
+            // 4. INDICATORS (atualizado com Fibonacci profissional)
+            Indicators: {
+                SMA: (v, p) => v.length < p ? null : v.slice(-p).reduce((a,b)=>a+b,0)/p,
+                
+                calcRSI: (c, p=14) => { 
+                    if (c.length < p+1) return null; 
+                    let g=0, l=0;
+                    for(let i=1;i<=p;i++){
+                        const d=c[i]-c[i-1]; 
+                        if(d>=0)g+=d; else l-=d;
+                    } 
+                    let ag=g/p, al=l/p; 
+                    for(let i=p+1;i<c.length;i++){
+                        const d=c[i]-c[i-1]; 
+                        ag=(ag*(p-1)+Math.max(d,0))/p; 
+                        al=(al*(p-1)+Math.max(-d,0))/p;
+                    } 
+                    return al===0?100:100-(100/(1+ag/al)); 
+                },
+
+                // Detecção simplificada de suporte e resistência
+                detectSupportResistance: (ohlc, tolerancePercent = 1.0) => {
+                    if (ohlc.length < 20) return { supports: [], resistances: [], nearestSupport: null, nearestResistance: null };
+                    
+                    const currentPrice = ohlc[ohlc.length - 1].close;
+                    let supports = [], resistances = [];
+                    
+                    // Encontrar mínimos locais (suportes)
+                    for (let i = 2; i < ohlc.length - 2; i++) {
+                        if (ohlc[i].low < ohlc[i-1].low && ohlc[i].low < ohlc[i-2].low && 
+                            ohlc[i].low < ohlc[i+1].low && ohlc[i].low < ohlc[i+2].low) {
+                            supports.push({ price: ohlc[i].low, index: i });
+                        }
+                    }
+                    
+                    // Encontrar máximos locais (resistências)
+                    for (let i = 2; i < ohlc.length - 2; i++) {
+                        if (ohlc[i].high > ohlc[i-1].high && ohlc[i].high > ohlc[i-2].high && 
+                            ohlc[i].high > ohlc[i+1].high && ohlc[i].high > ohlc[i+2].high) {
+                            resistances.push({ price: ohlc[i].high, index: i });
+                        }
+                    }
+                    
+                    // Encontrar suporte mais próximo
+                    let nearestSupport = null;
+                    let minSupportDistance = Infinity;
+                    
+                    supports.forEach(sup => {
+                        if (sup.price < currentPrice) {
+                            const distance = ((currentPrice - sup.price) / currentPrice) * 100;
+                            if (distance < minSupportDistance) {
+                                minSupportDistance = distance;
+                                nearestSupport = { price: sup.price, percent: distance };
+                            }
+                        }
+                    });
+                    
+                    // Encontrar resistência mais próxima
+                    let nearestResistance = null;
+                    let minResistanceDistance = Infinity;
+                    
+                    resistances.forEach(res => {
+                        if (res.price > currentPrice) {
+                            const distance = ((res.price - currentPrice) / currentPrice) * 100;
+                            if (distance < minResistanceDistance) {
+                                minResistanceDistance = distance;
+                                nearestResistance = { price: res.price, percent: distance };
+                            }
+                        }
+                    });
+
+                    return { 
+                        supports: supports.slice(-5), 
+                        resistances: resistances.slice(-5),
+                        nearestSupport, 
+                        nearestResistance 
+                    };
+                },
+
+                // Fibonacci profissional com ZigZag
+                calcZigZag: (ohlc, deviation = 5, depth = 12) => {
+                    if (ohlc.length < depth * 2) return { highs: [], lows: [] };
+                    
+                    let highs = [], lows = [];
+                    
+                    // Encontrar pivôs de alta (swing highs)
+                    for (let i = depth; i < ohlc.length - depth; i++) {
+                        let isHigh = true;
+                        
+                        for (let j = i - depth; j <= i + depth; j++) {
+                            if (j === i) continue;
+                            if (ohlc[j].high > ohlc[i].high) {
+                                isHigh = false;
+                                break;
+                            }
+                        }
+                        
+                        if (isHigh) {
+                            highs.push({ price: ohlc[i].high, index: i });
+                        }
+                    }
+                    
+                    // Encontrar pivôs de baixa (swing lows)
+                    for (let i = depth; i < ohlc.length - depth; i++) {
+                        let isLow = true;
+                        
+                        for (let j = i - depth; j <= i + depth; j++) {
+                            if (j === i) continue;
+                            if (ohlc[j].low < ohlc[i].low) {
+                                isLow = false;
+                                break;
+                            }
+                        }
+                        
+                        if (isLow) {
+                            lows.push({ price: ohlc[i].low, index: i });
+                        }
+                    }
+                    
+                    return { highs, lows };
+                },
+
+                // Fibonacci profissional
+                calcFibonacci: (ohlc) => {
+                    const { highs, lows } = App.Indicators.calcZigZag(ohlc);
+                    if (highs.length < 2 || lows.length < 2) return null;
+                    
+                    // Ordenar highs e lows por índice (mais recentes primeiro)
+                    highs.sort((a, b) => b.index - a.index);
+                    lows.sort((a, b) => b.index - a.index);
+                    
+                    // Encontrar o swing high e swing low mais recentes
+                    const lastHigh = highs[0];
+                    const lastLow = lows[0];
+                    
+                    // Garantir que temos um high e um low válidos
+                    if (!lastHigh || !lastLow) return null;
+                    
+                    // Determinar qual veio primeiro para calcular a direção
+                    let start, end, isUptrend;
+                    
+                    if (lastHigh.index > lastLow.index) {
+                        // Último movimento foi de alta
+                        start = lastLow;
+                        end = lastHigh;
+                        isUptrend = true;
+                    } else {
+                        // Último movimento foi de baixa
+                        start = lastHigh;
+                        end = lastLow;
+                        isUptrend = false;
+                    }
+                    
+                    const range = Math.abs(end.price - start.price);
+                    
+                    if (isUptrend) {
+                        // Em uptrend, calculamos retrações (compras) e extensões (vendas)
+                        return {
+                            f0382: end.price - 0.382 * range,
+                            f0500: end.price - 0.5 * range,
+                            f0618: end.price - 0.618 * range,
+                            f0786: end.price - 0.786 * range,
+                            f1000: end.price,
+                            f1272: end.price + 0.272 * range,
+                            f1618: end.price + 0.618 * range
+                        };
+                    } else {
+                        // Em downtrend, invertemos os cálculos
+                        return {
+                            f0382: end.price + 0.382 * range,
+                            f0500: end.price + 0.5 * range,
+                            f0618: end.price + 0.618 * range,
+                            f0786: end.price + 0.786 * range,
+                            f1000: end.price,
+                            f1272: end.price - 0.272 * range,
+                            f1618: end.price - 0.618 * range
+                        };
+                    }
+                },
+
+                updateIndicators: (symbol, tf) => {
+                    const c = App.Core.getCloseArray(symbol, tf), o = App.Core.getOHLC(symbol, tf);
+                    if (!App.State.indicatorsData[symbol]) App.State.indicatorsData[symbol] = {};
+                    if (!App.State.indicatorsData[symbol][tf]) App.State.indicatorsData[symbol][tf] = {};
+                    const b = App.State.indicatorsData[symbol][tf];
+                    const last = c.at(-1);
+                    
+                    // Variações de preço baseadas em timestamp
+                    b.ch1h = App.Core.calculatePriceChange(symbol, "1h");
+                    b.ch24h = App.Core.calculatePriceChange(symbol, "24h");
+                    b.ch7d = App.Core.calculatePriceChange(symbol, "7d");
+                    b.ch30d = App.Core.calculatePriceChange(symbol, "30d");
+                    
+                    // RSI
+                    b.rsi = App.Indicators.calcRSI(c);
+                    
+                    // Suporte e Resistência
+                    const srData = App.Indicators.detectSupportResistance(o);
+                    b.supports = srData.supports; 
+                    b.resistances = srData.resistances; 
+                    b.nearestSupport = srData.nearestSupport; 
+                    b.nearestResistance = srData.nearestResistance;
+                    
+                    // Fibonacci
+                    b.fibonacci = App.Indicators.calcFibonacci(o);
+                    
+                    // Calcular Score Holder
+                    b.holderScore = App.Indicators.calcHolderScore(b);
+                },
+                
+                calcHolderScore: (ind) => {
+                    let score = 50;
+                    
+                    // RSI: quanto menor, melhor para compra
+                    if (ind.rsi < 30) score += 30;
+                    else if (ind.rsi < 40) score += 20;
+                    else if (ind.rsi > 70) score -= 30;
+                    else if (ind.rsi > 60) score -= 15;
+                    
+                    // Distância ao suporte: quanto menor, melhor
+                    if (ind.nearestSupport && ind.nearestSupport.percent < 2) score += 20;
+                    else if (ind.nearestSupport && ind.nearestSupport.percent < 5) score += 10;
+                    
+                    // Variação 24h: quedas são oportunidades
+                    if (ind.ch24h < -5) score += 10;
+                    else if (ind.ch24h > 10) score -= 10;
+                    
+                    return Math.min(100, Math.max(0, score));
+                }
+            },
+
+            // 5. FIBONACCI (atualizado com Fibonacci profissional)
+            Fibonacci: {
+                analyze: (sym, tf) => {
+                    const ohlc = App.Core.getOHLC(sym, tf);
+                    const ind = App.State.indicatorsData[sym]?.[tf];
+                    
+                    if (!ohlc || ohlc.length < 20 || !ind) {
+                        App.State.fiboData[sym] = App.State.fiboData[sym] || {};
+                        App.State.fiboData[sym][tf] = { 
+                            f0382: 0, f0500: 0, f0618: 0, f0786: 0, 
+                            f1000: 0, f1272: 0, f1618: 0 
+                        };
+                        return;
+                    }
+
+                    // Usar cálculo de Fibonacci profissional dos indicadores
+                    if (ind.fibonacci) {
+                        if (!App.State.fiboData[sym]) App.State.fiboData[sym] = {};
+                        App.State.fiboData[sym][tf] = {
+                            f0382: ind.fibonacci.f0382,
+                            f0500: ind.fibonacci.f0500,
+                            f0618: ind.fibonacci.f0618,
+                            f0786: ind.fibonacci.f0786,
+                            f1000: ind.fibonacci.f1000,
+                            f1272: ind.fibonacci.f1272,
+                            f1618: ind.fibonacci.f1618
+                        };
+                    }
+                }
+            },
+
+            // 6. ANALYSIS (atualizado com tooltips)
+            Analysis: {
+                genText: (sym, tf) => {
+                    const s = sym.toLowerCase(), i = App.State.indicatorsData[s]?.[tf], f = App.State.fiboData[s]?.[tf];
+                    if(!i) return "Carregando...";
+                    
+                    let analysis = "";
+                    const score = i.holderScore || 50;
+                    
+                    // Atualizar elementos de análise com tooltips
+                    const card = document.querySelector(`.card[data-symbol="${sym}"]`);
+                    if (card) {
+                        const analysisContent = card.querySelector('.analysis-auto-content');
+                        if (analysisContent) {
+                            analysisContent.innerHTML = `
+                                <div class="flex justify-between">
+                                    <span class="cursor-help" data-tip="analysis_rsi">RSI:</span>
+                                    <span class="analysis-rsi ${i.rsi < 30 ? 'text-green-400' : i.rsi > 70 ? 'text-red-400' : 'text-blue-400'}">${i.rsi?.toFixed(1) || '--'}</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="cursor-help" data-tip="analysis_support">Suporte:</span>
+                                    <span class="analysis-support ${i.nearestSupport?.percent < 2 ? 'text-green-400' : i.nearestSupport?.percent < 5 ? 'text-blue-400' : 'text-gray-400'}">${i.nearestSupport?.percent?.toFixed(1) || '--'}%</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="cursor-help" data-tip="analysis_fib">Fibonacci:</span>
+                                    <span class="analysis-fib ${f?.f0618 && i.price < f.f0618 ? 'text-green-400' : 'text-blue-400'}">${f?.f0618 ? '0.618' : '--'}</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="cursor-help" data-tip="analysis_score">Score:</span>
+                                    <span class="analysis-score ${score > 70 ? 'text-green-400' : score < 40 ? 'text-red-400' : 'text-blue-400'}">${score.toFixed(0)}/100</span>
+                                </div>
+                                <div class="analysis-recommendation text-center mt-2 font-bold ${score > 70 ? 'text-green-500' : score < 40 ? 'text-red-500' : 'text-blue-500'}">
+                                    ${score >= 70 ? '✓ OPORTUNIDADE DE COMPRA' : score <= 40 ? '⚠ CONSIDERE VENDER' : '∼ MANTENHA POSIÇÃO'}
+                                </div>
+                            `;
+                        }
+                    }
+                    
+                    if (score >= 70) {
+                        analysis = `<div class="space-y-1">
+                            <p><span class="text-green-500 font-bold">✓ OPORTUNIDADE DE COMPRA</span></p>
+                            <p><span class="text-gray-500">RSI:</span> <span class="text-green-400">${i.rsi?.toFixed(1) || '--'} (Barato)</span></p>
+                            <p><span class="text-gray-500">Suporte:</span> <span class="text-green-400">${i.nearestSupport?.percent?.toFixed(1) || '--'}% próximo</span></p>
+                            <p><span class="text-gray-500">Fib 0.618:</span> <span class="text-green-400">${f?.f0618?.toFixed(4) || '--'}</span></p>
+                            <p class="text-green-300 text-xs mt-2">Ativo em posição favorável para acumulação</p>
+                        </div>`;
+                    } else if (score <= 40) {
+                        analysis = `<div class="space-y-1">
+                            <p><span class="text-red-500 font-bold">⚠ CONSIDERE VENDER</span></p>
+                            <p><span class="text-gray-500">RSI:</span> <span class="text-red-400">${i.rsi?.toFixed(1) || '--'} (Caro)</span></p>
+                            <p><span class="text-gray-500">Fib 1.618:</span> <span class="text-red-400">${f?.f1618?.toFixed(4) || '--'}</span></p>
+                            <p class="text-red-300 text-xs mt-2">Preço elevado, considere realizar lucros</p>
+                        </div>`;
+                    } else {
+                        analysis = `<div class="space-y-1">
+                            <p><span class="text-blue-500 font-bold">∼ MANTENHA POSIÇÃO</span></p>
+                            <p><span class="text-gray-500">RSI:</span> <span class="text-blue-400">${i.rsi?.toFixed(1) || '--'} (Neutro)</span></p>
+                            <p><span class="text-gray-500">Score:</span> <span class="text-blue-400">${score.toFixed(0)}/100</span></p>
+                            <p class="text-blue-300 text-xs mt-2">Aguardando melhor oportunidade</p>
+                        </div>`;
+                    }
+                    
+                    return analysis;
+                }
+            },
+
+            // 7. ALERTAS (sistema completo com tema laranja)
+            Alerts: {
+                save: () => localStorage.setItem("holder_alerts", JSON.stringify(App.State.alerts)),
+                
+                openModal: (btn = null) => {
+                    const modal = document.getElementById('alertsModal');
+                    const symbolSelect = document.getElementById('alert-symbol');
+                    
+                    // Preencher select com tokens
+                    symbolSelect.innerHTML = '<option value="">Selecione um token</option>';
+                    App.State.tokens.forEach(token => {
+                        const option = document.createElement('option');
+                        option.value = token;
+                        option.textContent = token.replace('USDT', '');
+                        symbolSelect.appendChild(option);
+                    });
+                    
+                    // Se veio de um card, pré-selecionar o token
+                    if (btn) {
+                        const card = btn.closest('.card');
+                        const symbol = card.dataset.symbol;
+                        symbolSelect.value = symbol;
+                    }
+                    
+                    modal.classList.remove('hidden');
+                },
+                
+                closeModal: () => {
+                    document.getElementById('alertsModal').classList.add('hidden');
+                },
+                
+                save: () => {
+                    const symbol = document.getElementById('alert-symbol').value;
+                    const type = document.getElementById('alert-type').value;
+                    const price = parseFloat(document.getElementById('alert-price').value);
+                    const notes = document.getElementById('alert-notes').value;
+                    
+                    if (!symbol || !price) {
+                        alert('Preencha token e preço alvo!');
+                        return;
+                    }
+                    
+                    const currentPrice = App.State.marketData[symbol.toLowerCase()]?.lastPrice || 0;
+                    const percent = ((price - currentPrice) / currentPrice) * 100;
+                    
+                    const alert = {
+                        id: Date.now(),
+                        symbol,
+                        type,
+                        targetPrice: price,
+                        currentPrice,
+                        percent,
+                        notes,
+                        createdAt: new Date().toLocaleString(),
+                        triggered: false
+                    };
+                    
+                    App.State.alerts.push(alert);
+                    App.Alerts.save();
+                    App.Alerts.renderAlertsPanel();
+                    App.Alerts.closeModal();
+                    
+                    // Atualizar alertas no card
+                    App.Alerts.renderInCard(symbol);
+                },
+                
+                openForCard: (btn) => {
+                    App.Alerts.openModal(btn);
+                },
+                
+                checkAlerts: (symbol, currentPrice) => {
+                    App.State.alerts.forEach(alert => {
+                        if (alert.symbol === symbol && !alert.triggered) {
+                            if ((alert.type === 'buy' && currentPrice <= alert.targetPrice) ||
+                                (alert.type === 'sell' && currentPrice >= alert.targetPrice)) {
+                                alert.triggered = true;
+                                alert.triggeredAt = new Date().toLocaleString();
+                                App.Alerts.save();
+                                
+                                // Mostrar notificação
+                                if (App.State.settings.alertSounds) {
+                                    // Poderia adicionar um som aqui
+                                }
+                                
+                                App.Alerts.renderAlertsPanel();
+                                App.Alerts.renderInCard(symbol);
+                            }
+                        }
+                    });
+                },
+                
+                remove: (id) => {
+                    App.State.alerts = App.State.alerts.filter(alert => alert.id !== id);
+                    App.Alerts.save();
+                    App.Alerts.renderAlertsPanel();
+                    
+                    // Atualizar todos os cards
+                    App.State.tokens.forEach(symbol => {
+                        App.Alerts.renderInCard(symbol);
+                    });
+                },
+                
+                renderAlertsPanel: () => {
+                    const container = document.getElementById('alertsContent');
+                    const alerts = App.State.alerts.slice(0, 10); // Mostrar apenas os 10 mais recentes
+                    
+                    if (alerts.length === 0) {
+                        container.innerHTML = '<div class="text-gray-500 text-center py-4">Nenhum alerta ativo</div>';
+                        return;
+                    }
+                    
+                    container.innerHTML = '';
+                    alerts.forEach(alert => {
+                        const currentPrice = App.State.marketData[alert.symbol.toLowerCase()]?.lastPrice || alert.currentPrice;
+                        const percent = ((alert.targetPrice - currentPrice) / currentPrice) * 100;
+                        const isBuy = alert.type === 'buy';
+                        
+                        const alertEl = document.createElement('div');
+                        alertEl.className = `bg-dark-800 p-3 rounded border ${alert.triggered ? 
+                            (isBuy ? 'border-green-500 bg-green-900/20' : 'border-orange-500 bg-orange-900/20') : 
+                            'border-gray-700'} mb-2`;
+                        
+                        alertEl.innerHTML = `
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <strong class="${isBuy ? 'text-green-400' : 'text-orange-400'}">${alert.symbol.replace('USDT', '')}</strong>
+                                    <span class="text-xs ${isBuy ? 'text-green-500' : 'text-orange-500'} ml-2">${isBuy ? 'COMPRA' : 'VENDA'}</span>
+                                    ${alert.triggered ? '<span class="text-xs bg-orange-500 text-white px-1 rounded ml-2">ATINGIDO</span>' : ''}
+                                </div>
+                                <button onclick="App.Alerts.remove(${alert.id})" class="text-gray-500 hover:text-red-500 text-xs">
+                                    <i class="fa-solid fa-times"></i>
+                                </button>
+                            </div>
+                            <div class="mt-2 text-sm">
+                                <div class="flex justify-between">
+                                    <span class="text-gray-400">Alvo:</span>
+                                    <span class="text-white">$${alert.targetPrice.toFixed(4)}</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-gray-400">Atual:</span>
+                                    <span class="text-white">$${currentPrice.toFixed(4)}</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-gray-400">Falta:</span>
+                                    <span class="${percent < 0 ? 'text-red-400' : 'text-green-400'}">${percent.toFixed(2)}%</span>
+                                </div>
+                                ${alert.notes ? `<div class="mt-1 text-xs text-gray-500">${alert.notes}</div>` : ''}
+                                ${alert.triggered ? `<div class="mt-1 text-xs text-orange-400">Atingido em: ${alert.triggeredAt}</div>` : 
+                                `<div class="mt-1 text-xs text-gray-500">Criado: ${alert.createdAt}</div>`}
+                            </div>
+                        `;
+                        
+                        container.appendChild(alertEl);
+                    });
+                },
+                
+                renderInCard: (symbol) => {
+                    const card = document.querySelector(`.card[data-symbol="${symbol}"]`);
+                    if (!card) return;
+                    
+                    const alertList = card.querySelector('.alert-list');
+                    const alerts = App.State.alerts.filter(alert => alert.symbol === symbol && !alert.triggered);
+                    
+                    if (alerts.length === 0) {
+                        alertList.innerHTML = '<div class="text-gray-500 text-center py-2 text-xs">Nenhum alerta</div>';
+                        return;
+                    }
+                    
+                    alertList.innerHTML = '';
+                    alerts.forEach(alert => {
+                        const currentPrice = App.State.marketData[symbol.toLowerCase()]?.lastPrice || alert.currentPrice;
+                        const percent = ((alert.targetPrice - currentPrice) / currentPrice) * 100;
+                        const isBuy = alert.type === 'buy';
+                        
+                        const alertEl = document.createElement('div');
+                        alertEl.className = `flex justify-between items-center p-1 rounded text-xs ${isBuy ? 'bg-green-900/30' : 'bg-orange-900/30'}`;
+                        alertEl.innerHTML = `
+                            <span class="${isBuy ? 'text-green-400' : 'text-orange-400'}">${isBuy ? 'C' : 'V'}</span>
+                            <span class="text-white">$${alert.targetPrice.toFixed(2)}</span>
+                            <span class="${percent < 0 ? 'text-red-400' : 'text-green-400'}">${percent.toFixed(1)}%</span>
+                            <button onclick="App.Alerts.remove(${alert.id})" class="text-red-500 text-[10px]">×</button>
+                        `;
+                        
+                        alertList.appendChild(alertEl);
+                    });
+                }
+            },
+
+            // 8. TRADE (simulador simplificado)
+            Trade: {
+                save: () => localStorage.setItem("holder_trades", JSON.stringify(App.State.trades)),
+                exec: (btn, type) => { 
+                    let c = btn.closest('.card'), s = c.dataset.symbol, p = +c.querySelector('.price-display').dataset.v; 
+                    App.State.trades.unshift({ 
+                        id: Date.now(), 
+                        symbol: s, 
+                        side: type, 
+                        price: p, 
+                        qty: 1, 
+                        timestamp: new Date().toLocaleString() 
+                    }); 
+                    App.Trade.save(); 
+                    c.querySelector('.trade-list').innerHTML = `
+                        <div class="flex justify-between border-b border-gray-800/50 py-1">
+                            <span class="${type=='buy'?'text-green-500':'text-red-500'} font-bold">${type.toUpperCase()}</span>
+                            <span class="text-white">$${p.toFixed(4)}</span>
+                            <span class="text-gray-500 text-xs">${new Date().toLocaleTimeString()}</span>
+                        </div>` + c.querySelector('.trade-list').innerHTML; 
+                }
+            },
+
+            // 9. UI ENGINE (atualizado para Holder)
+            UI: {
+                imgError: (img) => { 
+                    // Esta função não é mais necessária pois removemos as imagens
+                },
+                tooltips: () => {
+                    const ov = document.getElementById('metric-tooltip-overlay');
+                    const show = (t) => {
+                        let d = App.Library[t.dataset.tip]; if(!d) return;
+                        ov.innerHTML = `
+                            <div class="flex-1 min-w-[280px] lg:border-r border-gray-800 lg:pr-6">
+                                <h4 class="text-brand-500 font-bold text-lg mb-3">${d.title}</h4>
+                                <p class="text-sm text-gray-300 leading-relaxed text-justify">${d.what}</p>
+                            </div>
+                            <div class="flex-1 min-w-[280px] lg:border-r border-gray-800 lg:pr-6 lg:pl-6">
+                                <div class="mb-3">
+                                    <div class="tip-label">Interpretação</div>
+                                    <p class="tip-val text-justify">${d.interp||'-'}</p>
+                                </div>
+                            </div>
+                            <div class="flex-1 min-w-[250px] lg:pl-6">
+                                <div class="bg-brand-900/20 border border-brand-500/30 p-4 rounded-lg shadow-inner">
+                                    <div class="tip-label text-brand-400">Dica Holder</div>
+                                    <p class="text-xs text-brand-100 italic leading-relaxed">"${d.tip||''}"</p>
+                                </div>
+                            </div>`;
+                        ov.classList.remove('tooltip-hidden'); 
+                        ov.classList.add('tooltip-visible');
+                    };
+                    const hide = () => { 
+                        ov.classList.remove('tooltip-visible'); 
+                        ov.classList.add('tooltip-hidden'); 
+                    };
+                    document.body.addEventListener('click', (e) => { 
+                        let t = e.target.closest('[data-tip]'); 
+                        if(t){ show(t); e.stopPropagation(); } 
+                        else if(!e.target.closest('#metric-tooltip-overlay')) hide(); 
+                    });
+                    document.body.addEventListener('mouseover', (e) => { 
+                        let t = e.target.closest('[data-tip]'); 
+                        if(t) show(t); 
+                    });
+                },
+                tables: () => {
+                    let d = App.Rankings.getAllData(); 
+                    if(!d.length) return;
+                    
+                    const render = (id, arr, colFn, valFn) => {
+                        document.getElementById(id).innerHTML = arr.slice(0,10).map(x => `
+                            <tr class="hover:bg-white/5 cursor-pointer transition-colors border-b border-gray-800/50" onclick="App.UI.toggleCard(document.querySelector('.card[data-symbol=${x.symbol}]'))">
+                                <td class="p-2 font-bold text-white" data-tip="col_ticker">${x.symbol.replace('USDT','')}</td>
+                                <td class="p-2 text-center font-mono text-gray-400" data-tip="col_price">${colFn(x)}</td>
+                                <td class="p-2 text-right font-mono ${valFn(x).col}" data-tip="col_chg">${valFn(x).val}</td>
+                            </tr>
+                        `).join('');
+                    };
+                    
+                    // Usar o período atual para cálculos
+                    const period = App.State.currentPeriod;
+                    
+                    // Função para obter a variação baseada no período
+                    const getChangeByPeriod = (token, period) => {
+                        switch(period) {
+                            case "1h": return token.ch1h || 0;
+                            case "24h": return token.ch24h || 0;
+                            case "7d": return token.ch7d || 0;
+                            case "30d": return token.ch30d || 0;
+                            default: return token.ch24h || 0;
+                        }
+                    };
+                    
+                    render('list-gainers', 
+                           [...d].sort((a,b) => getChangeByPeriod(b, period) - getChangeByPeriod(a, period)), 
+                           x => '$'+x.price.toFixed(4), 
+                           x => ({val: getChangeByPeriod(x, period).toFixed(2)+'%', col: getChangeByPeriod(x, period) > 0 ? 'text-green-400' : 'text-red-400'}));
+                    
+                    render('list-losers', 
+                           [...d].sort((a,b) => getChangeByPeriod(a, period) - getChangeByPeriod(b, period)), 
+                           x => '$'+x.price.toFixed(4), 
+                           x => ({val: getChangeByPeriod(x, period).toFixed(2)+'%', col: getChangeByPeriod(x, period) > 0 ? 'text-green-400' : 'text-red-400'}));
+                    
+                    render('list-oversold', 
+                           [...d].sort((a,b) => a.rsi - b.rsi), 
+                           x => x.rsi?.toFixed(1)||'--', 
+                           x => ({val: x.nearestSup?.percent?.toFixed(1)+'%', col: 'text-brand-400'}));
+                    
+                    let tb = document.getElementById('ranking-body'); 
+                    tb.innerHTML=''; 
+                    
+                    d.sort((a,b)=>App.Rankings.calcScore(b)-App.Rankings.calcScore(a)).slice(0,15).forEach((m,i)=>{
+                        const score = App.Rankings.calcScore(m);
+                        const rowClass = score > 70 ? 'ranking-row-high' : score < 40 ? 'ranking-row-low' : 'ranking-row-mid';
+                        const scoreColor = score > 70 ? 'text-green-400' : score < 40 ? 'text-red-400' : 'text-blue-400';
+                        const tickerColor = score > 70 ? 'text-green-300' : score < 40 ? 'text-red-300' : 'text-blue-300';
+                        
+                        tb.innerHTML += `
+                            <tr class="table-row-hover border-b border-gray-800 cursor-pointer ${rowClass}" onclick="App.UI.toggleCard(document.querySelector('.card[data-symbol=${m.symbol}]'))">
+                                <td class="p-3 text-center text-gray-500 font-bold" data-tip="rank_pos">${i+1}</td>
+                                <td class="p-3 font-bold ${tickerColor}" data-tip="col_ticker">${m.symbol.replace('USDT','')}</td>
+                                <td class="p-3 text-center font-mono ${m.rsi<30?'text-green-400':m.rsi>70?'text-red-400':'text-gray-400'}" data-tip="col_rsi">${m.rsi?.toFixed(1)||'--'}</td>
+                                <td class="p-3 text-center text-gray-400 font-mono text-[10px]" data-tip="col_sr">${m.nearestSup?.percent?.toFixed(1)||'--'}%</td>
+                                <td class="p-3 text-center hidden md:table-cell" data-tip="col_fib">${m.fib618?.toFixed(4)||'--'}</td>
+                                <td class="p-3 text-center hidden lg:table-cell font-mono ${m.ch1h>0?'text-green-400':'text-red-400'}" data-tip="rank_1h">${m.ch1h?.toFixed(2)||'--'}%</td>
+                                <td class="p-3 text-center hidden lg:table-cell font-mono ${m.ch24h>0?'text-green-400':'text-red-400'}" data-tip="rank_24h">${m.ch24h?.toFixed(2)||'--'}%</td>
+                                <td class="p-3 text-center font-bold ${scoreColor}" data-tip="rank_score">${score.toFixed(0)}</td>
+                                <td class="p-3 text-right" data-tip="rank_action"><i class="fa-solid fa-chevron-right text-gray-600"></i></td>
+                            </tr>`;
+                    });
+                },
+                grid: () => {
+                    let g = document.getElementById('cards-grid'); 
+                    g.innerHTML='';
+                    App.State.tokens.forEach(t => {
+                        let el = document.getElementById('card-template').content.cloneNode(true).querySelector('.card');
+                        el.dataset.symbol = t; 
+                        el.querySelector('.symbol-ticker').innerText = t.replace('USDT','');
+                        // Removemos a imagem e mantemos apenas o score
+                        el.querySelector('.btn-remove').onclick = (e)=>{e.stopPropagation(); App.Token.rem(t)};
+                        g.appendChild(el); 
+                        App.UI.updateTokenCard(t);
+                        App.Alerts.renderInCard(t);
+                    });
+                },
+                updateTokenCard: (symbol) => {
+                    const card = document.querySelector(`.card[data-symbol="${symbol}"]`); 
+                    if(!card) return;
+                    const s = symbol.toLowerCase(), 
+                          m = App.State.marketData[s], 
+                          i = App.State.indicatorsData[s]?.["1h"], 
+                          f = App.State.fiboData[s]?.["1h"];
+                    
+                    if(m) { 
+                        card.querySelector('.price-display').innerText = '$'+m.lastPrice.toFixed(4); 
+                        card.querySelector('.price-display').dataset.v = m.lastPrice; 
+                        card.querySelector('.percent-display').innerText = (m.priceChangePercent>0?'+':'')+m.priceChangePercent.toFixed(2)+'%'; 
+                        card.querySelector('.percent-display').className = `text-xs font-bold percent-display ${m.priceChangePercent>0?'text-green-400':'text-red-400'}`; 
+                    }
+                    
+                    if(i) { 
+                        // RSI
+                        card.querySelector('.metric-rsi').innerText = i.rsi?.toFixed(1)||'--'; 
+                        card.querySelector('.rsi-badge').innerText = `RSI: ${i.rsi?.toFixed(1)||'--'}`;
+                        
+                        // Suporte
+                        card.querySelector('.metric-sr').innerText = i.nearestSupport?.percent?.toFixed(1)+'%' || '--'; 
+                        
+                        // Score Holder - agora no lugar da logo
+                        const score = i.holderScore || 50;
+                        const scoreBadge = card.querySelector('.score-badge');
+                        scoreBadge.innerText = score.toFixed(0);
+                        scoreBadge.className = `score-badge w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold text-black border border-white shadow-sm cursor-help ${score>70?'bg-score-high':score<40?'bg-score-low':'bg-score-mid'}`;
+                        
+                        // Performance
+                        card.querySelector('.val-1h').innerText = (i.ch1h>0?'+':'')+i.ch1h?.toFixed(2)+'%'; 
+                        card.querySelector('.val-24h').innerText = (i.ch24h>0?'+':'')+i.ch24h?.toFixed(2)+'%'; 
+                        card.querySelector('.val-7d').innerText = (i.ch7d>0?'+':'')+i.ch7d?.toFixed(2)+'%'; 
+                        card.querySelector('.val-30d').innerText = (i.ch30d>0?'+':'')+i.ch30d?.toFixed(2)+'%'; 
+                        
+                        // Cor da borda baseada no score
+                        if (score >= 70) {
+                            card.style.borderTopColor = '#10b981'; // Verde - barato
+                        } else if (score <= 40) {
+                            card.style.borderTopColor = '#ef4444'; // Vermelho - caro
+                        } else {
+                            card.style.borderTopColor = '#3b82f6'; // Azul - neutro
+                        }
+                    }
+                    
+                    if(f) { 
+                        card.querySelector('.val-f0382').innerText = f.f0382?.toFixed(4)||'--'; 
+                        card.querySelector('.val-f0500').innerText = f.f0500?.toFixed(4)||'--'; 
+                        card.querySelector('.val-f0618').innerText = f.f0618?.toFixed(4)||'--'; 
+                        card.querySelector('.val-f0786').innerText = f.f0786?.toFixed(4)||'--'; 
+                        card.querySelector('.val-f1272').innerText = f.f1272?.toFixed(4)||'--'; 
+                        card.querySelector('.val-f1618').innerText = f.f1618?.toFixed(4)||'--'; 
+                    }
+                    
+                    // Atualizar análise
+                    App.Analysis.genText(symbol, "1h");
+                },
+                toggleCard: (el) => { 
+                    let card = el.closest('.card'); 
+                    if(!card) return; 
+                    let b = card.querySelector('.card-body'); 
+                    if(b.classList.contains('hidden')) { 
+                        document.querySelectorAll('.card-body').forEach(e=>e.classList.add('hidden')); 
+                        b.classList.remove('hidden'); 
+                        card.scrollIntoView({behavior:'smooth',block:'center'}); 
+                        let sym = card.dataset.symbol, c = card.querySelector('.chart-container'); 
+                        c.innerHTML=''; 
+                        let chart = LightweightCharts.createChart(c, {
+                            layout:{background:{color:'#000000'},textColor:'#6b7280'},
+                            grid:{vertLines:{color:'#1f2937'},horzLines:{color:'#1f2937'}},
+                            timeScale:{timeVisible:true}
+                        }); 
+                        let s = chart.addCandlestickSeries({upColor:'#10b981',downColor:'#ef4444'}); 
+                        let d = App.Core.getOHLC(sym, "1h"); 
+                        s.setData(d.map(x=>({time:x.time/1000,open:x.open,high:x.high,low:x.low,close:x.close}))); 
+                        chart.timeScale().fitContent(); 
+                    } else { 
+                        b.classList.add('hidden'); 
+                    } 
+                }
+            },
+
+            // 10. RANKINGS (atualizado com cores)
+            Rankings: {
+                getAllData: (tf="1h") => App.State.tokens.map(t => { 
+                    const s = t.toLowerCase(), 
+                          i = App.State.indicatorsData[s]?.[tf] || {}, 
+                          f = App.State.fiboData[s]?.[tf] || {}, 
+                          m = App.State.marketData[s] || {}; 
+                    return { 
+                        symbol: t, 
+                        price: m.lastPrice||0, 
+                        change24h: m.priceChangePercent||0, 
+                        rsi: i.rsi, 
+                        nearestSup: i.nearestSupport,
+                        fib618: f.f0618,
+                        ch1h: i.ch1h,
+                        ch24h: i.ch24h,
+                        ch7d: i.ch7d,
+                        ch30d: i.ch30d,
+                        holderScore: i.holderScore
+                    }; 
+                }),
+                calcScore: (t) => t.holderScore || 50
+            },
+
+            // 11. TOKEN MANAGEMENT (atualizado com adição em lote)
+            Token: {
+                add: async () => {
+                    const input = document.getElementById('add-input');
+                    let val = input.value.trim().toUpperCase();
+                    if (!val) return;
+                    const symbol = val.endsWith('USDT') ? val : val + 'USDT';
+                    if (App.State.tokens.includes(symbol)) { alert('Token já na lista.'); return; }
+                    try {
+                        const res = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${symbol}`);
+                        const data = await res.json();
+                        if (data.symbol) {
+                            App.State.tokens.push(symbol);
+                            localStorage.setItem('holder_tokens', JSON.stringify(App.State.tokens));
+                            location.reload();
+                        } else { alert('Token não encontrado.'); }
+                    } catch (e) { alert('Erro de validação.'); }
+                },
+                rem: (t) => { 
+                    App.State.tokens = App.State.tokens.filter(x=>x!==t); 
+                    localStorage.setItem('holder_tokens', JSON.stringify(App.State.tokens)); 
+                    location.reload(); 
+                },
+                addBatch: () => {
+                    const textarea = document.getElementById('batch-tokens');
+                    const tokens = textarea.value.trim().toUpperCase().split('\n');
+                    let added = 0;
+                    
+                    tokens.forEach(token => {
+                        token = token.trim();
+                        if (!token) return;
+                        
+                        const symbol = token.endsWith('USDT') ? token : token + 'USDT';
+                        if (!App.State.tokens.includes(symbol)) {
+                            App.State.tokens.push(symbol);
+                            added++;
+                        }
+                    });
+                    
+                    if (added > 0) {
+                        localStorage.setItem('holder_tokens', JSON.stringify(App.State.tokens));
+                        alert(`${added} tokens adicionados com sucesso!`);
+                        location.reload();
+                    } else {
+                        alert('Nenhum token novo foi adicionado.');
+                    }
+                },
+                removeSelected: () => {
+                    // Esta funcionalidade requer checkboxes que não foram implementadas
+                    // Por simplicidade, vamos manter a remoção individual por enquanto
+                    alert('Funcionalidade de remoção em lote será implementada em breve.');
+                }
+            },
+
+            // 12. SETTINGS (atualizado com adição em lote)
+            Settings: { 
+                openModal: () => { 
+                    document.getElementById('settingsModal').classList.remove('hidden'); 
+                }, 
+                closeModal: () => document.getElementById('settingsModal').classList.add('hidden'), 
+                save: () => App.Settings.closeModal() 
+            },
+
+            // 13. EXPORT
+            Export: { 
+                openModal: () => document.getElementById('export-modal').classList.remove('hidden'), 
+                closeModal: () => document.getElementById('export-modal').classList.add('hidden'), 
+                gen: () => { 
+                    const data = App.Rankings.getAllData();
+                    const ws = XLSX.utils.json_to_sheet(data);
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, "Holder Report");
+                    XLSX.writeFile(wb, "CryptoPanelHolder.xlsx"); 
+                    App.Export.closeModal(); 
+                } 
+            }
+        };
+
+        // Inicialização
+        App.Core.onOHLCUpdate((s, tf) => { 
+            App.UI.updateTokenCard(s.toUpperCase()); 
+            App.Fibonacci.analyze(s.toLowerCase(), tf);
+            App.UI.tables(); 
+        });
+        
+        document.addEventListener('DOMContentLoaded', () => { 
+            App.Core.init(); 
+            document.getElementById('refreshData').addEventListener('click', App.Core.refreshData); 
+            document.getElementById('openSettings').addEventListener('click', App.Settings.openModal); 
+            document.getElementById('searchToken').addEventListener('input', (e) => { 
+                const term = e.target.value.toUpperCase(); 
+                document.querySelectorAll('.card').forEach(c => c.style.display = c.dataset.symbol.includes(term) ? 'flex' : 'none'); 
+            }); 
+        });
+    </script>
+</body>
+</html>
